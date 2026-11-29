@@ -19,6 +19,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
@@ -60,7 +61,7 @@ class BubbleService : Service() {
     }
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
-        if (k == "size" || k == "alpha" || k == "color" || k == "edge" || k == "favs") {
+        if (k == "size" || k == "alpha" || k == "color" || k == "edge" || k == "favs" || k == "ring" || k == "ringw") {
             if (k == "size") bx = if (bx < sw / 2) 0 else sw - bs
             render()
         }
@@ -105,6 +106,7 @@ class BubbleService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(hideTask)
+        handler.removeCallbacks(autoScroll)
         if (root != null) store.p.unregisterOnSharedPreferenceChangeListener(prefListener)
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         bubbleRunning.value = false
@@ -179,7 +181,11 @@ class BubbleService : Service() {
         v.layoutParams = LinearLayout.LayoutParams(bs, bs)
         v.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR, intArrayOf(Palette.starts[i], Palette.ends[i])
-        ).apply { shape = GradientDrawable.OVAL; setStroke(dp(2), Color.parseColor("#80FFFFFF")) }
+        ).apply {
+            shape = GradientDrawable.OVAL
+            val rw = store.ringWidth()
+            if (rw > 0) setStroke(dp(rw), Palette.rings[store.ringIdx().coerceIn(0, Palette.rings.lastIndex)])
+        }
         roundClip(v)
         v.elevation = dp(4).toFloat()
         v.addView(ImageView(this).apply {
@@ -214,6 +220,117 @@ class BubbleService : Service() {
         return v
     }
 
+    // ---- reordenar arrastrando dentro del panel ----
+    private var dView: View? = null
+    private var dCol: LinearLayout? = null
+    private var dSv: ScrollView? = null
+    private var dList: List<String> = emptyList()
+    private var dIdx = 0
+    private var dTarget = 0
+    private var dStartY = 0f
+    private var dStartScroll = 0
+    private var dRawY = 0f
+    private var keepScroll = 0
+
+    private val autoScroll = object : Runnable {
+        override fun run() {
+            val sv = dSv ?: return
+            if (dView == null) return
+            val loc = IntArray(2); sv.getLocationOnScreen(loc)
+            val zone = dp(36); val step = dp(7)
+            if (dRawY < loc[1] + zone) sv.scrollBy(0, -step)
+            else if (dRawY > loc[1] + sv.height - zone) sv.scrollBy(0, step)
+            updateDrag()
+            handler.postDelayed(this, 16)
+        }
+    }
+
+    private fun updateDrag() {
+        val v = dView ?: return
+        val col = dCol ?: return
+        val sv = dSv ?: return
+        val item = dp(52).toFloat()
+        val dy = (dRawY - dStartY) + (sv.scrollY - dStartScroll)
+        v.translationY = dy
+        val n = col.childCount
+        dTarget = (dIdx + Math.round(dy / item)).coerceIn(0, n - 1)
+        for (j in 0 until n) {
+            if (j == dIdx) continue
+            val c = col.getChildAt(j)
+            val tgt = when {
+                j in (dIdx + 1)..dTarget -> -item
+                j in dTarget until dIdx -> item
+                else -> 0f
+            }
+            if (c.tag != tgt) { c.tag = tgt; c.animate().translationY(tgt).setDuration(120).start() }
+        }
+    }
+
+    private fun endDrag(commit: Boolean) {
+        handler.removeCallbacks(autoScroll)
+        val v = dView ?: return
+        val col = dCol
+        val sv = dSv
+        dView = null
+        if (commit && dTarget != dIdx && sv != null) {
+            val shownList = dList.toMutableList()
+            shownList.add(dTarget, shownList.removeAt(dIdx))
+            val hiddenFavs = store.favs().filter { it !in dList }
+            keepScroll = sv.scrollY
+            store.saveFavs(shownList + hiddenFavs)   // el listener vuelve a dibujar el panel
+        } else {
+            v.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(120).start()
+            v.translationZ = 0f
+            if (col != null) for (j in 0 until col.childCount) {
+                val c = col.getChildAt(j); c.tag = null
+                c.animate().translationY(0f).setDuration(120).start()
+            }
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun attachAppTouch(v: View, pkg: String, col: LinearLayout, sv: ScrollView, shown: List<String>) {
+        val slop = dp(8)
+        var downX = 0f; var downY = 0f; var started = false
+        val longPress = Runnable {
+            started = true
+            v.parent.requestDisallowInterceptTouchEvent(true)
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            dView = v; dCol = col; dSv = sv; dList = shown.toList()
+            dIdx = col.indexOfChild(v); dTarget = dIdx
+            dStartY = downY; dRawY = downY; dStartScroll = sv.scrollY
+            v.animate().scaleX(1.08f).scaleY(1.08f).setDuration(90).start()
+            v.translationZ = dp(8).toFloat()
+            handler.post(autoScroll)
+        }
+        v.setOnTouchListener { _, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX; downY = e.rawY; started = false
+                    handler.postDelayed(longPress, 380)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (started) { dRawY = e.rawY; updateDrag() }
+                    else if (abs(e.rawX - downX) > slop || abs(e.rawY - downY) > slop) handler.removeCallbacks(longPress)
+                }
+                MotionEvent.ACTION_UP -> {
+                    handler.removeCallbacks(longPress)
+                    if (started) endDrag(true)
+                    else if (abs(e.rawX - downX) <= slop && abs(e.rawY - downY) <= slop) {
+                        prev = cur; last = pkg
+                        launch(this@BubbleService, pkg)
+                        collapse()
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    handler.removeCallbacks(longPress)
+                    if (started) endDrag(false)
+                }
+            }
+            true
+        }
+    }
+
     private fun goTo(pkg: String) {
         val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val home = packageManager.resolveActivity(homeIntent, 0)?.activityInfo?.packageName
@@ -236,20 +353,22 @@ class BubbleService : Service() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        for (pkg in list) {
-            val icon = try { packageManager.getApplicationIcon(pkg) } catch (e: Exception) { null } ?: continue
-            col.addView(tile(ImageView(this).apply { setImageDrawable(icon) }, Color.TRANSPARENT) {
-                prev = cur; last = pkg
-                launch(this@BubbleService, pkg)
-                collapse()
-            })
-        }
-        panel.addView(ScrollView(this).apply {
+        val sv = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
             addView(col)
             layoutParams = LinearLayout.LayoutParams(dp(48), appsHeight)
-        })
+        }
+        val shown = mutableListOf<String>()
+        for (pkg in list) {
+            val icon = try { packageManager.getApplicationIcon(pkg) } catch (e: Exception) { null } ?: continue
+            val t = tile(ImageView(this).apply { setImageDrawable(icon) }, Color.TRANSPARENT) {}
+            shown.add(pkg)
+            attachAppTouch(t, pkg, col, sv, shown)
+            col.addView(t)
+        }
+        if (keepScroll > 0) { val ks = keepScroll; keepScroll = 0; sv.post { sv.scrollTo(0, ks) } }
+        panel.addView(sv)
         val canBack = prev != null
         panel.addView(iconTile(R.drawable.ic_back, "#33FFFFFF", null, if (canBack) 1f else 0.35f) {
             val t = prev

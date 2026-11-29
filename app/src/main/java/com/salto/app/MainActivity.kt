@@ -2,6 +2,9 @@ package com.salto.app
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.rememberScrollState
@@ -156,7 +159,10 @@ fun Home() {
         }) { screen = "home" }
         return
     }
-    if (screen == "style") { StyleScreen(store) { screen = "home" }; return }
+    if (screen == "style") {
+        StyleScreen(store, { favs.clear(); favs.addAll(store.favs()) }) { screen = "home" }
+        return
+    }
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(80.dp),
@@ -401,15 +407,59 @@ fun LabeledSlider(
 }
 
 @Composable
-fun StyleScreen(store: Store, onBack: () -> Unit) {
+fun SwatchRow(count: Int, selected: Int, brush: (Int) -> Brush, onPick: (Int) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        for (i in 0 until count) {
+            Box(
+                Modifier.size(42.dp).clip(CircleShape).background(brush(i))
+                    .border(1.dp, c.onSurfaceVariant.copy(alpha = 0.4f), CircleShape)
+                    .then(if (i == selected) Modifier.border(3.dp, c.onBackground, CircleShape) else Modifier)
+                    .clickable { onPick(i) }
+            )
+        }
+    }
+}
+
+@Composable
+fun StyleScreen(store: Store, onImported: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
     var size by remember { mutableFloatStateOf(store.size().toFloat()) }
     var op by remember { mutableFloatStateOf(store.alpha().toFloat()) }
     var color by remember { mutableIntStateOf(store.colorIdx()) }
     var edge by remember { mutableStateOf(store.edge()) }
+    var ring by remember { mutableIntStateOf(store.ringIdx()) }
+    var ringW by remember { mutableFloatStateOf(store.ringWidth().toFloat()) }
     var usageOk by remember { mutableStateOf(hasUsage(ctx)) }
     LaunchedEffect(resumeTick.intValue) { usageOk = hasUsage(ctx) }
+
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) {
+            val ok = try {
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(store.exportJson().toByteArray()) }; true
+            } catch (e: Exception) { false }
+            Toast.makeText(ctx, if (ok) "Copia guardada" else "No se pudo guardar", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            val ok = try {
+                val t = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                t != null && store.importJson(t)
+            } catch (e: Exception) { false }
+            if (ok) {
+                size = store.size().toFloat(); op = store.alpha().toFloat(); color = store.colorIdx()
+                edge = store.edge(); ring = store.ringIdx(); ringW = store.ringWidth().toFloat()
+                onImported()
+            }
+            Toast.makeText(ctx, if (ok) "Copia restaurada" else "Ese archivo no es una copia de Salto", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     Column(
         Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()).padding(16.dp),
@@ -422,24 +472,27 @@ fun StyleScreen(store: Store, onBack: () -> Unit) {
         ) {
             Box(
                 Modifier.size(size.dp).alpha(op / 100f).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(Palette.starts[color]), Color(Palette.ends[color])))),
+                    .background(Brush.linearGradient(listOf(Color(Palette.starts[color]), Color(Palette.ends[color]))))
+                    .then(if (ringW.toInt() > 0) Modifier.border(ringW.toInt().dp, Color(Palette.rings[ring]), CircleShape) else Modifier),
                 contentAlignment = Alignment.Center
             ) { Image(painterResource(R.drawable.ic_fg), null, Modifier.fillMaxSize().scale(1.1f)) }
         }
         LabeledSlider("Tamaño", size, 56f..88f, " dp", { size = it }) { store.setSize(size.toInt()) }
         LabeledSlider("Opacidad", op, 35f..100f, " %", { op = it }) { store.setAlpha(op.toInt()) }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Color", fontWeight = FontWeight.SemiBold, color = c.onBackground)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (i in Palette.names.indices) {
-                    Box(
-                        Modifier.size(42.dp).clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(Color(Palette.starts[i]), Color(Palette.ends[i]))))
-                            .then(if (i == color) Modifier.border(3.dp, c.onBackground, CircleShape) else Modifier)
-                            .clickable { color = i; store.setColor(i) }
-                    )
-                }
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Color de fondo", fontWeight = FontWeight.SemiBold, color = c.onBackground)
+            SwatchRow(
+                Palette.names.size, color,
+                { Brush.linearGradient(listOf(Color(Palette.starts[it]), Color(Palette.ends[it]))) }
+            ) { color = it; store.setColor(it) }
+        }
+        LabeledSlider("Grosor del aro (0 = sin aro)", ringW, 0f..6f, " dp", { ringW = it }) { store.setRingWidth(ringW.toInt()) }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Color del aro", fontWeight = FontWeight.SemiBold, color = c.onBackground)
+            SwatchRow(
+                Palette.ringNames.size, ring,
+                { SolidColor(Color(Palette.rings[it])) }
+            ) { ring = it; store.setRing(it) }
         }
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface)
@@ -464,6 +517,20 @@ fun StyleScreen(store: Store, onBack: () -> Unit) {
             )
             if (!usageOk) Pill("Dar acceso de uso", true) {
                 ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Copia de seguridad", fontWeight = FontWeight.SemiBold, color = c.onSurface)
+            Text(
+                "Guarda en un archivo tus apps fijadas, su orden y el estilo de la burbuja, o restáuralos desde uno.",
+                fontSize = 13.sp, color = c.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("Exportar", true) { exporter.launch("salto-copia.json") }
+                Pill("Importar", false) { importer.launch(arrayOf("*/*")) }
             }
         }
     }
