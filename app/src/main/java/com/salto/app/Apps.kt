@@ -87,8 +87,8 @@ class Store(ctx: Context) {
 
 object Palette {
     val names = listOf("Pino", "Océano", "Violeta", "Coral", "Ámbar", "Grafito", "Rosa", "Turquesa", "Lima", "Naranja", "Rojo", "Índigo", "Menta", "Negro", "Obsidiana")
-    val starts = intArrayOf(0xFF2FA68C.toInt(, 0xFF1A1A22.toInt()), 0xFF3B82F6.toInt(), 0xFFA78BFA.toInt(), 0xFFFB7185.toInt(), 0xFFFBBF24.toInt(), 0xFF64748B.toInt(), 0xFFF472B6.toInt(), 0xFF22D3EE.toInt(), 0xFFA3E635.toInt(), 0xFFFB923C.toInt(), 0xFFEF4444.toInt(), 0xFF818CF8.toInt(), 0xFF6EE7B7.toInt(), 0xFF3F3F46.toInt())
-    val ends = intArrayOf(0xFF0F3A31.toInt(, 0xFF000000.toInt()), 0xFF1E3A8A.toInt(), 0xFF4C1D95.toInt(), 0xFF9F1239.toInt(), 0xFF92400E.toInt(), 0xFF0F172A.toInt(), 0xFF9D174D.toInt(), 0xFF0E7490.toInt(), 0xFF3F6212.toInt(), 0xFF9A3412.toInt(), 0xFF7F1D1D.toInt(), 0xFF312E81.toInt(), 0xFF065F46.toInt(), 0xFF09090B.toInt())
+    val starts = intArrayOf(0xFF2FA68C.toInt(), 0xFF3B82F6.toInt(), 0xFFA78BFA.toInt(), 0xFFFB7185.toInt(), 0xFFFBBF24.toInt(), 0xFF64748B.toInt(), 0xFFF472B6.toInt(), 0xFF22D3EE.toInt(), 0xFFA3E635.toInt(), 0xFFFB923C.toInt(), 0xFFEF4444.toInt(), 0xFF818CF8.toInt(), 0xFF6EE7B7.toInt(), 0xFF3F3F46.toInt(), 0xFF1A1A22.toInt())
+    val ends = intArrayOf(0xFF0F3A31.toInt(), 0xFF1E3A8A.toInt(), 0xFF4C1D95.toInt(), 0xFF9F1239.toInt(), 0xFF92400E.toInt(), 0xFF0F172A.toInt(), 0xFF9D174D.toInt(), 0xFF0E7490.toInt(), 0xFF3F6212.toInt(), 0xFF9A3412.toInt(), 0xFF7F1D1D.toInt(), 0xFF312E81.toInt(), 0xFF065F46.toInt(), 0xFF09090B.toInt(), 0xFF000000.toInt())
     val ringNames = listOf("Blanco", "Negro", "Ámbar", "Pino", "Celeste", "Violeta", "Rosa", "Coral", "Lima", "Rojo")
     val rings = intArrayOf(0xFFFFFFFF.toInt(), 0xFF111111.toInt(), 0xFFF2B84B.toInt(), 0xFF2FA68C.toInt(), 0xFF38BDF8.toInt(), 0xFFA78BFA.toInt(), 0xFFF472B6.toInt(), 0xFFFB7185.toInt(), 0xFFA3E635.toInt(), 0xFFEF4444.toInt())
 }

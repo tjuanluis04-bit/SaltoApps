@@ -15,11 +15,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: 8.9
-      - name: Build APK (con reintentos)
+      - name: Build APK (reintenta solo si falla la red)
         run: |
           for i in 1 2 3 4; do
-            gradle assembleRelease --no-daemon && exit 0
-            echo "Intento $i falló; reintentando en $((i*60))s"
+            gradle assembleRelease --no-daemon 2>&1 | tee build.log
+            if [ "${PIPESTATUS[0]}" -eq 0 ]; then exit 0; fi
+            if ! grep -qE "status code 429|status code 5[0-9][0-9]|Could not GET|Could not resolve|timed out|Connection reset" build.log; then
+              echo "Error de compilación (no de red): no se reintenta."
+              exit 1
+            fi
+            echo "Fallo de red en el intento $i; reintentando en $((i*60))s"
             sleep $((i*60))
           done
           exit 1
