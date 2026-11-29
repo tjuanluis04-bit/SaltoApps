@@ -189,8 +189,8 @@ class BubbleService : Service() {
         roundClip(v)
         v.elevation = dp(4).toFloat()
         v.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_fg)
-            scaleX = 1.1f; scaleY = 1.1f
+            setImageResource(R.drawable.bubble_art)
+            scaleType = ImageView.ScaleType.FIT_XY
             layoutParams = FrameLayout.LayoutParams(-1, -1)
         })
         var sx = 0f; var sy = 0f; var ox = 0; var oy = 0; var moved = false
@@ -409,7 +409,7 @@ class BubbleService : Service() {
         val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "bubble")
             .setSmallIcon(R.drawable.ic_fg)
-            .setContentTitle("Salto está activo")
+            .setContentTitle("SaltaPetalos está activo")
             .setContentText("Toca para elegir tus apps")
             .setContentIntent(pi).setOngoing(true).build()
     }

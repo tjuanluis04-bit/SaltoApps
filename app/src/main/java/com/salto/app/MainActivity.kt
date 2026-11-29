@@ -456,7 +456,7 @@ fun StyleScreen(store: Store, onImported: () -> Unit, onBack: () -> Unit) {
                 edge = store.edge(); ring = store.ringIdx(); ringW = store.ringWidth().toFloat()
                 onImported()
             }
-            Toast.makeText(ctx, if (ok) "Copia restaurada" else "Ese archivo no es una copia de Salto", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, if (ok) "Copia restaurada" else "Ese archivo no es una copia de SaltaPetalos", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -475,7 +475,7 @@ fun StyleScreen(store: Store, onImported: () -> Unit, onBack: () -> Unit) {
                     .background(Brush.linearGradient(listOf(Color(Palette.starts[color]), Color(Palette.ends[color]))))
                     .then(if (ringW.toInt() > 0) Modifier.border(ringW.toInt().dp, Color(Palette.rings[ring]), CircleShape) else Modifier),
                 contentAlignment = Alignment.Center
-            ) { Image(painterResource(R.drawable.ic_fg), null, Modifier.fillMaxSize().scale(1.1f)) }
+            ) { Image(painterResource(R.drawable.bubble_art), null, Modifier.fillMaxSize()) }
         }
         LabeledSlider("Tamaño", size, 56f..88f, " dp", { size = it }) { store.setSize(size.toInt()) }
         LabeledSlider("Opacidad", op, 35f..100f, " %", { op = it }) { store.setAlpha(op.toInt()) }
@@ -512,7 +512,7 @@ fun StyleScreen(store: Store, onImported: () -> Unit, onBack: () -> Unit) {
             Text("Botón de app anterior", fontWeight = FontWeight.SemiBold, color = c.onSurface)
             Text(
                 if (usageOk) "Activo: la burbuja sabe en qué app estabas."
-                else "Para saber en qué app estabas, Salto necesita «Acceso de uso». Sin él, el botón solo recuerda las apps que abres desde la burbuja.",
+                else "Para saber en qué app estabas, SaltaPetalos necesita «Acceso de uso». Sin él, el botón solo recuerda las apps que abres desde la burbuja.",
                 fontSize = 13.sp, color = c.onSurfaceVariant
             )
             if (!usageOk) Pill("Dar acceso de uso", true) {
@@ -529,7 +529,7 @@ fun StyleScreen(store: Store, onImported: () -> Unit, onBack: () -> Unit) {
                 fontSize = 13.sp, color = c.onSurfaceVariant
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("Exportar", true) { exporter.launch("salto-copia.json") }
+                Pill("Exportar", true) { exporter.launch("saltapetalos-copia.json") }
                 Pill("Importar", false) { importer.launch(arrayOf("*/*")) }
             }
         }

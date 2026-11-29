@@ -20,7 +20,7 @@
         </intent>
     </queries>
     <application
-        android:label="Salto"
+        android:label="SaltaPetalos"
         android:icon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Salto">
